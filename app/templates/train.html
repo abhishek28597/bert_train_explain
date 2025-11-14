@@ -1,0 +1,351 @@
+{% extends "base.html" %}
+
+{% block title %}Train - BERT Fine-tuning App{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h2>Training Configuration</h2>
+    
+    <form id="train-form" class="train-form">
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="data_file">Data File Path:</label>
+                <input type="text" id="data_file" name="data_file" 
+                       value="/Users/abhishekpatra/Desktop/bert_finetune/src/IMDB Dataset.csv" 
+                       required>
+            </div>
+            
+            <div class="form-group">
+                <label for="bert_model_name">BERT Model Name:</label>
+                <input type="text" id="bert_model_name" name="bert_model_name" 
+                       value="bert-base-uncased" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="num_epochs">Number of Epochs:</label>
+                <input type="number" id="num_epochs" name="num_epochs" 
+                       value="4" min="1" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="batch_size">Batch Size:</label>
+                <input type="number" id="batch_size" name="batch_size" 
+                       value="16" min="1" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="learning_rate">Learning Rate:</label>
+                <input type="number" id="learning_rate" name="learning_rate" 
+                       value="0.00002" step="0.00001" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="max_length">Max Length:</label>
+                <input type="number" id="max_length" name="max_length" 
+                       value="128" min="1" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="data_limit">Data Limit (samples):</label>
+                <input type="number" id="data_limit" name="data_limit" 
+                       value="200" min="1" required>
+            </div>
+        </div>
+        
+        <button type="submit" id="start-train-btn" class="btn btn-primary">Start Training</button>
+    </form>
+    
+    <div id="training-section" style="display: none;">
+        <h2>Training Progress</h2>
+        
+        <div class="progress-container">
+            <div class="progress-info">
+                <div class="progress-bar-wrapper">
+                    <div class="progress-bar" id="progress-bar">
+                        <div class="progress-fill" id="progress-fill"></div>
+                    </div>
+                    <div class="progress-text" id="progress-text">Initializing...</div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="metrics-display" class="metrics-display">
+            <h3>Training Metrics</h3>
+            <div id="metrics-container">
+                <!-- Metrics will be added here for each epoch -->
+            </div>
+        </div>
+        
+        <div id="training-complete" style="display: none;">
+            <div class="success-message">
+                <h3>Training Completed!</h3>
+                <p>You can now go to the Explain page to analyze model attention.</p>
+                <a href="/explain" class="btn btn-success">Go to Explain</a>
+            </div>
+            
+            <div class="plots-container" id="final-plots" style="display: none;">
+                <div class="plot-wrapper">
+                    <h3>Loss Curves</h3>
+                    <canvas id="loss-chart"></canvas>
+                </div>
+                <div class="plot-wrapper">
+                    <h3>Accuracy Curves</h3>
+                    <canvas id="accuracy-chart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Training form submission
+    document.getElementById('train-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const formData = new FormData(e.target);
+        const config = {
+            data_file: formData.get('data_file'),
+            bert_model_name: formData.get('bert_model_name'),
+            num_epochs: parseInt(formData.get('num_epochs')),
+            batch_size: parseInt(formData.get('batch_size')),
+            learning_rate: parseFloat(formData.get('learning_rate')),
+            max_length: parseInt(formData.get('max_length')),
+            data_limit: parseInt(formData.get('data_limit'))
+        };
+        
+        try {
+            const response = await fetch('/api/train/start', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(config)
+            });
+            
+            if (response.ok) {
+                document.getElementById('train-form').style.display = 'none';
+                document.getElementById('training-section').style.display = 'block';
+                document.getElementById('start-train-btn').disabled = true;
+                startTrainingPolling();
+            } else {
+                const error = await response.json();
+                alert('Error: ' + error.error);
+            }
+        } catch (error) {
+            alert('Error starting training: ' + error.message);
+        }
+    });
+    
+    // Charts (only initialized when training completes)
+    let lossChart = null;
+    let accuracyChart = null;
+    
+    // Polling function
+    let pollingInterval = null;
+    
+    function startTrainingPolling() {
+        pollingInterval = setInterval(async () => {
+            // Check status
+            const statusResponse = await fetch('/api/train/status');
+            const status = await statusResponse.json();
+            
+            if (status.progress) {
+                updateProgress(status.progress);
+            }
+            
+            // Update metrics from plots data
+            const plotsResponse = await fetch('/api/train/plots');
+            const plots = await plotsResponse.json();
+            updateMetrics(plots);
+            
+            // Check if completed
+            if (status.completed) {
+                clearInterval(pollingInterval);
+                document.getElementById('training-complete').style.display = 'block';
+                document.getElementById('explain-link').style.display = 'inline-block';
+                // Show final plots
+                initializeCharts(plots);
+            }
+        }, 1500); // Poll every 1.5 seconds
+    }
+    
+    function updateProgress(progress) {
+        const progressText = document.getElementById('progress-text');
+        const progressFill = document.getElementById('progress-fill');
+        
+        if (progress.total_epochs > 0) {
+            const epochProgress = progress.current_epoch / progress.total_epochs;
+            const batchProgress = progress.total_batches > 0 
+                ? progress.current_batch / progress.total_batches 
+                : 0;
+            const totalProgress = (epochProgress * 100 + (batchProgress * 100) / progress.total_epochs);
+            
+            progressFill.style.width = `${totalProgress}%`;
+            progressText.textContent = `Epoch ${progress.current_epoch}/${progress.total_epochs}`;
+        }
+    }
+    
+    function updateMetrics(metrics) {
+        if (!metrics.epochs || metrics.epochs.length === 0) return;
+        
+        const container = document.getElementById('metrics-container');
+        container.innerHTML = ''; // Clear and rebuild to show all epochs
+        
+        // Display metrics for each completed epoch
+        for (let i = 0; i < metrics.epochs.length; i++) {
+            const epochDiv = document.createElement('div');
+            epochDiv.className = 'epoch-metrics';
+            epochDiv.innerHTML = `
+                <div class="epoch-header-metric">
+                    <h4>Epoch ${metrics.epochs[i]}</h4>
+                </div>
+                <div class="metrics-grid">
+                    <div class="metric-item">
+                        <span class="metric-label">Train Loss:</span>
+                        <span class="metric-value">${metrics.train_loss[i] ? metrics.train_loss[i].toFixed(4) : '-'}</span>
+                    </div>
+                    <div class="metric-item">
+                        <span class="metric-label">Val Loss:</span>
+                        <span class="metric-value">${metrics.val_loss[i] ? metrics.val_loss[i].toFixed(4) : '-'}</span>
+                    </div>
+                    <div class="metric-item">
+                        <span class="metric-label">Train Accuracy:</span>
+                        <span class="metric-value">${metrics.train_accuracy[i] ? (metrics.train_accuracy[i] * 100).toFixed(2) + '%' : '-'}</span>
+                    </div>
+                    <div class="metric-item">
+                        <span class="metric-label">Val Accuracy:</span>
+                        <span class="metric-value">${metrics.val_accuracy[i] ? (metrics.val_accuracy[i] * 100).toFixed(2) + '%' : '-'}</span>
+                    </div>
+                </div>
+            `;
+            container.appendChild(epochDiv);
+        }
+    }
+    
+    function initializeCharts(metrics) {
+        if (!metrics.epochs || metrics.epochs.length === 0) return;
+        
+        const lossCtx = document.getElementById('loss-chart').getContext('2d');
+        const accuracyCtx = document.getElementById('accuracy-chart').getContext('2d');
+        
+        // Calculate min/max for loss chart
+        const allLossValues = [...metrics.train_loss, ...metrics.val_loss].filter(v => v != null);
+        const lossMin = Math.min(...allLossValues);
+        const lossMax = Math.max(...allLossValues);
+        const lossRange = lossMax - lossMin;
+        const lossYMin = Math.max(0, lossMin - lossRange * 0.1);
+        const lossYMax = lossMax + lossRange * 0.1;
+        
+        lossChart = new Chart(lossCtx, {
+            type: 'line',
+            data: {
+                labels: metrics.epochs,
+                datasets: [
+                    {
+                        label: 'Train Loss',
+                        data: metrics.train_loss,
+                        borderColor: 'rgb(75, 192, 192)',
+                        backgroundColor: 'rgba(75, 192, 192, 0.1)',
+                        tension: 0.1,
+                        fill: false
+                    },
+                    {
+                        label: 'Val Loss',
+                        data: metrics.val_loss,
+                        borderColor: 'rgb(255, 99, 132)',
+                        backgroundColor: 'rgba(255, 99, 132, 0.1)',
+                        tension: 0.1,
+                        fill: false
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                scales: {
+                    y: { 
+                        beginAtZero: false,
+                        min: lossYMin,
+                        max: lossYMax
+                    },
+                    x: { title: { display: true, text: 'Epoch' } }
+                }
+            }
+        });
+        
+        // Calculate min/max for accuracy chart
+        const allAccValues = [...metrics.train_accuracy, ...metrics.val_accuracy].filter(v => v != null);
+        const accMin = Math.min(...allAccValues);
+        const accMax = Math.max(...allAccValues);
+        const accRange = accMax - accMin;
+        const accYMin = Math.max(0, accMin - accRange * 0.1);
+        const accYMax = Math.min(1, accMax + accRange * 0.1);
+        
+        accuracyChart = new Chart(accuracyCtx, {
+            type: 'line',
+            data: {
+                labels: metrics.epochs,
+                datasets: [
+                    {
+                        label: 'Train Accuracy',
+                        data: metrics.train_accuracy,
+                        borderColor: 'rgb(75, 192, 192)',
+                        backgroundColor: 'rgba(75, 192, 192, 0.1)',
+                        tension: 0.1,
+                        fill: false
+                    },
+                    {
+                        label: 'Val Accuracy',
+                        data: metrics.val_accuracy,
+                        borderColor: 'rgb(255, 99, 132)',
+                        backgroundColor: 'rgba(255, 99, 132, 0.1)',
+                        tension: 0.1,
+                        fill: false
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                scales: {
+                    y: { 
+                        beginAtZero: false,
+                        min: accYMin,
+                        max: accYMax,
+                        title: { display: true, text: 'Accuracy' }
+                    },
+                    x: { title: { display: true, text: 'Epoch' } }
+                }
+            }
+        });
+        
+        document.getElementById('final-plots').style.display = 'block';
+    }
+    
+    // Check if training is already running on page load
+    window.addEventListener('load', async () => {
+        const statusResponse = await fetch('/api/train/status');
+        const status = await statusResponse.json();
+        
+        if (status.is_running || status.completed) {
+            document.getElementById('train-form').style.display = 'none';
+            document.getElementById('training-section').style.display = 'block';
+            
+            if (status.is_running) {
+                startTrainingPolling();
+            } else if (status.completed) {
+                document.getElementById('training-complete').style.display = 'block';
+                document.getElementById('explain-link').style.display = 'inline-block';
+                const plots = await (await fetch('/api/train/plots')).json();
+                updateMetrics(plots);
+                initializeCharts(plots);
+            }
+        }
+    });
+</script>
+{% endblock %}
+

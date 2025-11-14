@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+
+{% block title %}Explain - BERT Fine-tuning App{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h2>Model Explanation</h2>
+    <p class="description">Enter text to see how attention patterns evolve across training epochs.</p>
+    
+    <form id="explain-form" class="explain-form">
+        <div class="form-group">
+            <label for="explain-text">Text to Explain:</label>
+            <textarea id="explain-text" name="text" rows="4" 
+                      placeholder="Enter text here..." required></textarea>
+        </div>
+        <button type="submit" id="explain-btn" class="btn btn-primary">Explain</button>
+    </form>
+    
+    <div id="loading" style="display: none;" class="loading">
+        <p>Processing checkpoints... This may take a moment.</p>
+        <div class="spinner"></div>
+    </div>
+    
+    <div id="results" style="display: none;">
+        <h3>Attention Visualization Across Epochs</h3>
+        <div id="epoch-results"></div>
+    </div>
+    
+    <div id="error" style="display: none;" class="error-message"></div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    document.getElementById('explain-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const text = document.getElementById('explain-text').value;
+        
+        // Show loading, hide results and error
+        document.getElementById('loading').style.display = 'block';
+        document.getElementById('results').style.display = 'none';
+        document.getElementById('error').style.display = 'none';
+        document.getElementById('explain-btn').disabled = true;
+        
+        try {
+            const response = await fetch('/api/explain', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ text: text })
+            });
+            
+            if (response.ok) {
+                const data = await response.json();
+                displayResults(data);
+            } else {
+                const error = await response.json();
+                showError(error.error || 'An error occurred');
+            }
+        } catch (error) {
+            showError('Error: ' + error.message);
+        } finally {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('explain-btn').disabled = false;
+        }
+    });
+    
+    function displayResults(data) {
+        const resultsDiv = document.getElementById('epoch-results');
+        resultsDiv.innerHTML = '';
+        
+        data.epochs.forEach(epochData => {
+            const epochDiv = document.createElement('div');
+            epochDiv.className = 'epoch-result';
+            
+            const header = document.createElement('div');
+            header.className = 'epoch-header';
+            header.innerHTML = `
+                <h4>Epoch ${epochData.epoch}</h4>
+                <span class="prediction-badge ${epochData.prediction === 'positive' ? 'positive' : 'negative'}">
+                    ${epochData.prediction}
+                </span>
+            `;
+            
+            const attentionDiv = document.createElement('div');
+            attentionDiv.className = 'attention-visualization';
+            attentionDiv.innerHTML = generateAttentionHTML(epochData.tokens, epochData.attributions);
+            
+            epochDiv.appendChild(header);
+            epochDiv.appendChild(attentionDiv);
+            resultsDiv.appendChild(epochDiv);
+        });
+        
+        document.getElementById('results').style.display = 'block';
+    }
+    
+    function generateAttentionHTML(tokens, attributions) {
+        // Normalize attributions (exclude CLS and SEP for normalization)
+        const contentAttributions = [];
+        const contentIndices = [];
+        
+        tokens.forEach((token, idx) => {
+            if (token !== '[CLS]' && token !== '[SEP]') {
+                contentAttributions.push(attributions[idx]);
+                contentIndices.push(idx);
+            }
+        });
+        
+        const minAttr = Math.min(...contentAttributions);
+        const maxAttr = Math.max(...contentAttributions);
+        const range = maxAttr - minAttr;
+        
+        let html = '<div class="token-container">';
+        
+        tokens.forEach((token, idx) => {
+            let displayToken = token;
+            if (token.startsWith('##')) {
+                displayToken = token.substring(2);
+            } else if (token === '[PAD]') {
+                return; // Skip padding
+            }
+            
+            let color, textColor, fontWeight;
+            
+            if (token === '[CLS]' || token === '[SEP]') {
+                color = 'rgb(200, 200, 200)';
+                textColor = 'black';
+                fontWeight = 'normal';
+            } else {
+                const normAttr = range > 0 ? (attributions[idx] - minAttr) / range : 0.5;
+                const clampedAttr = Math.max(0, Math.min(1, normAttr));
+                
+                const red = Math.floor(220 + (255 - 220) * (1 - clampedAttr));
+                const green = Math.floor(20 + (240 - 20) * (1 - clampedAttr));
+                const blue = Math.floor(60 + (240 - 60) * (1 - clampedAttr));
+                
+                color = `rgb(${red}, ${green}, ${blue})`;
+                textColor = clampedAttr > 0.5 ? 'white' : 'black';
+                fontWeight = clampedAttr > 0.7 ? 'bold' : 'normal';
+            }
+            
+            html += `<span class="token" style="background-color: ${color}; color: ${textColor}; font-weight: ${fontWeight};" title="Attribution: ${attributions[idx].toFixed(4)}">${displayToken}</span>`;
+        });
+        
+        html += '</div>';
+        html += `
+            <div class="legend">
+                <strong>Attribution Gradient:</strong>
+                <span class="legend-item high">High</span>
+                <span class="legend-item medium">Medium</span>
+                <span class="legend-item low">Low</span>
+            </div>
+        `;
+        
+        return html;
+    }
+    
+    function showError(message) {
+        const errorDiv = document.getElementById('error');
+        errorDiv.textContent = message;
+        errorDiv.style.display = 'block';
+    }
+</script>
+{% endblock %}
+

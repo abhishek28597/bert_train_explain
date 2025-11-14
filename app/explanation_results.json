@@ -1,0 +1,185 @@
+{
+  "text": "It was a great movie",
+  "epochs": [
+    {
+      "epoch": 1,
+      "checkpoint": "/Users/abhishekpatra/Desktop/bert_finetune/app/models/bert_classifier_epoch_1.pth",
+      "prediction": "positive",
+      "tokens": [
+        "[CLS]",
+        "it",
+        "was",
+        "a",
+        "great",
+        "movie",
+        "[SEP]"
+      ],
+      "attributions": [
+        0.07234825938940048,
+        0.05279532074928284,
+        0.09053479880094528,
+        0.05088892579078674,
+        0.06558766216039658,
+        0.10264775902032852,
+        0.5651972889900208
+      ],
+      "top_tokens": [
+        [
+          "movie",
+          0.10264775902032852
+        ],
+        [
+          "was",
+          0.09053479880094528
+        ],
+        [
+          "great",
+          0.06558766216039658
+        ],
+        [
+          "it",
+          0.05279532074928284
+        ],
+        [
+          "a",
+          0.05088892579078674
+        ]
+      ]
+    },
+    {
+      "epoch": 2,
+      "checkpoint": "/Users/abhishekpatra/Desktop/bert_finetune/app/models/bert_classifier_epoch_2.pth",
+      "prediction": "positive",
+      "tokens": [
+        "[CLS]",
+        "it",
+        "was",
+        "a",
+        "great",
+        "movie",
+        "[SEP]"
+      ],
+      "attributions": [
+        0.07351232320070267,
+        0.05374203994870186,
+        0.08995189517736435,
+        0.05181246995925903,
+        0.06715460866689682,
+        0.1066763624548912,
+        0.5571503043174744
+      ],
+      "top_tokens": [
+        [
+          "movie",
+          0.1066763624548912
+        ],
+        [
+          "was",
+          0.08995189517736435
+        ],
+        [
+          "great",
+          0.06715460866689682
+        ],
+        [
+          "it",
+          0.05374203994870186
+        ],
+        [
+          "a",
+          0.05181246995925903
+        ]
+      ]
+    },
+    {
+      "epoch": 3,
+      "checkpoint": "/Users/abhishekpatra/Desktop/bert_finetune/app/models/bert_classifier_epoch_3.pth",
+      "prediction": "positive",
+      "tokens": [
+        "[CLS]",
+        "it",
+        "was",
+        "a",
+        "great",
+        "movie",
+        "[SEP]"
+      ],
+      "attributions": [
+        0.07511188834905624,
+        0.05419309064745903,
+        0.09059790521860123,
+        0.05209299921989441,
+        0.06893187016248703,
+        0.10856255143880844,
+        0.5505096912384033
+      ],
+      "top_tokens": [
+        [
+          "movie",
+          0.10856255143880844
+        ],
+        [
+          "was",
+          0.09059790521860123
+        ],
+        [
+          "great",
+          0.06893187016248703
+        ],
+        [
+          "it",
+          0.05419309064745903
+        ],
+        [
+          "a",
+          0.05209299921989441
+        ]
+      ]
+    },
+    {
+      "epoch": 4,
+      "checkpoint": "/Users/abhishekpatra/Desktop/bert_finetune/app/models/bert_classifier_epoch_4.pth",
+      "prediction": "positive",
+      "tokens": [
+        "[CLS]",
+        "it",
+        "was",
+        "a",
+        "great",
+        "movie",
+        "[SEP]"
+      ],
+      "attributions": [
+        0.07648488879203796,
+        0.05418189987540245,
+        0.09155172109603882,
+        0.05260961130261421,
+        0.07014719396829605,
+        0.10903350263834,
+        0.5459911227226257
+      ],
+      "top_tokens": [
+        [
+          "movie",
+          0.10903350263834
+        ],
+        [
+          "was",
+          0.09155172109603882
+        ],
+        [
+          "great",
+          0.07014719396829605
+        ],
+        [
+          "it",
+          0.05418189987540245
+        ],
+        [
+          "a",
+          0.05260961130261421
+        ]
+      ]
+    }
+  ]
+}
