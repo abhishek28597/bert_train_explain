@@ -76,6 +76,51 @@ The application will be available at `http://localhost:8000`
 3. Click "Explain"
 4. View attention visualizations for each epoch, showing how the model's focus changes during training
 
+## Cleanup After Experiments
+
+After completing an experiment, you can clean up all generated files (model checkpoints, training state files, and cache) using the cleanup script:
+
+### Basic Cleanup
+
+Remove all model checkpoints and training state files:
+
+```bash
+cd app
+python cleanup.py
+```
+
+### Advanced Options
+
+**Keep the best model checkpoint:**
+```bash
+python cleanup.py --keep-best
+```
+
+**Keep Python cache directories:**
+```bash
+python cleanup.py --keep-cache
+```
+
+**Combine options:**
+```bash
+python cleanup.py --keep-best --keep-cache
+```
+
+### What Gets Cleaned
+
+The cleanup script removes:
+- All model checkpoint files (`*.pth`) from the `models/` directory
+- Training state JSON files:
+  - `training_progress.json`
+  - `training_metrics.json`
+  - `explanation_results.json`
+- Python cache directories (`__pycache__/`) throughout the project
+
+**Note:** It's recommended to run the cleanup script after each experiment to:
+- Free up disk space (model files can be 400+ MB each)
+- Ensure a clean state for the next experiment
+- Prevent the application from showing previous training results
+
 ## Project Structure
 
 ```
@@ -83,6 +128,7 @@ app/
 ├── app.py                 # FastAPI application
 ├── train.py               # Training script
 ├── explain.py             # Explanation script
+├── cleanup.py             # Cleanup script for experiments
 ├── requirements.txt       # Python dependencies
 ├── README.md             # This file
 ├── models/               # Model checkpoints (created during training)
@@ -116,6 +162,7 @@ app/
 - Training progress and metrics are saved to JSON files for real-time updates
 - The explain feature processes checkpoints sequentially to save memory
 - The application uses polling (every 1.5 seconds) to update training progress
+- **Important**: Run `python cleanup.py` after each experiment to clean up generated files and ensure a fresh start for the next experiment
 
 ## Troubleshooting
 
