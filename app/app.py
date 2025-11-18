@@ -111,16 +111,20 @@ async def start_training(config: TrainingConfig):
 async def get_training_status():
     """Get current training status."""
     if not training_state["is_running"]:
-        # Check if training completed
+        # Check if training completed - also verify model files exist
         if PROGRESS_FILE.exists():
             with open(PROGRESS_FILE, 'r') as f:
                 progress = json.load(f)
             if progress.get("status") == "completed":
-                return {
-                    "is_running": False,
-                    "completed": True,
-                    "progress": progress
-                }
+                # Verify that model files actually exist
+                model_files = list(MODELS_DIR.glob("bert_classifier_epoch_*.pth"))
+                if model_files or (MODELS_DIR / "bert_classifier_best.pth").exists():
+                    return {
+                        "is_running": False,
+                        "completed": True,
+                        "progress": progress
+                    }
+                # If models don't exist, treat as not completed
         return {
             "is_running": False,
             "completed": False,

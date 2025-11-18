@@ -36,3 +36,8 @@ Thumbs.db
 *.tmp
 *.temp
 
+# Training state files (runtime data)
+training_progress.json
+training_metrics.json
+explanation_results.json
+
